@@ -7,6 +7,7 @@ import '../database/models/transaction_model.dart';
 import '../database/providers.dart';
 import '../services/currency_engine.dart';
 import '../theme/colors.dart';
+import 'expressive_connected_list.dart';
 import 'transaction_list_tile.dart';
 
 /// Formats a DateTime into a friendly date header label (Today, Yesterday, etc.)
@@ -54,110 +55,93 @@ class TransactionSegmentedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainer
-            : colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color:
-              colorScheme.outlineVariant.withValues(alpha: isDark ? 0.3 : 0.4),
-          width: 0.5,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(transactions.length, (index) {
-          final tx = transactions[index];
-          final isLast = index == transactions.length - 1;
+    return ExpressiveConnectedList(
+      children: List.generate(transactions.length, (index) {
+        final tx = transactions[index];
 
-          final tile = TransactionListTile(
-            tx: tx,
-            isGrouped: true,
-            showDivider: !isLast,
-            obscureAmount: obscureAmount,
-            onTap: () {
-              if (onTap != null) {
-                onTap!(tx);
-              } else {
-                context.push('/add_transaction', extra: tx);
-              }
-            },
-          );
+        final tile = TransactionListTile(
+          tx: tx,
+          isGrouped: true,
+          showDivider: false,
+          obscureAmount: obscureAmount,
+          onTap: () {
+            if (onTap != null) {
+              onTap!(tx);
+            } else {
+              context.push('/add_transaction', extra: tx);
+            }
+          },
+        );
 
-          if (!enableDismiss) {
-            return tile;
-          }
+        if (!enableDismiss) {
+          return tile;
+        }
 
-          return Dismissible(
-            key: ValueKey('tx-${tx.id}-${tx.updatedAt.millisecondsSinceEpoch}'),
-            secondaryBackground: Container(
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              color: colorScheme.primaryContainer,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text(
-                    isArchivedView ? 'Unarchive' : 'Archive',
-                    style: TextStyle(
-                      color: colorScheme.onPrimaryContainer,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    isArchivedView ? Symbols.unarchive : Symbols.archive,
+        return Dismissible(
+          key: ValueKey('tx-${tx.id}-${tx.updatedAt.millisecondsSinceEpoch}'),
+          secondaryBackground: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            color: colorScheme.primaryContainer,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  isArchivedView ? 'Unarchive' : 'Archive',
+                  style: TextStyle(
                     color: colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.bold,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  isArchivedView ? Symbols.unarchive : Symbols.archive,
+                  color: colorScheme.onPrimaryContainer,
+                ),
+              ],
             ),
-            background: Container(
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              color: colorScheme.errorContainer,
-              child: Row(
-                children: [
-                  Icon(Symbols.delete_forever,
-                      color: colorScheme.onErrorContainer),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Delete',
-                    style: TextStyle(
-                      color: colorScheme.onErrorContainer,
-                      fontWeight: FontWeight.bold,
-                    ),
+          ),
+          background: Container(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            color: colorScheme.errorContainer,
+            child: Row(
+              children: [
+                Icon(Symbols.delete_forever,
+                    color: colorScheme.onErrorContainer),
+                const SizedBox(width: 8),
+                Text(
+                  'Delete',
+                  style: TextStyle(
+                    color: colorScheme.onErrorContainer,
+                    fontWeight: FontWeight.bold,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            confirmDismiss: (direction) async {
-              if (direction == DismissDirection.startToEnd) {
-                if (onConfirmDelete != null) {
-                  return await onConfirmDelete!(tx);
-                }
-                return true;
-              } else {
-                if (onArchive != null) {
-                  onArchive!(tx);
-                }
-                return false;
+          ),
+          confirmDismiss: (direction) async {
+            if (direction == DismissDirection.startToEnd) {
+              if (onConfirmDelete != null) {
+                return await onConfirmDelete!(tx);
               }
-            },
-            onDismissed: (direction) {
-              if (direction == DismissDirection.startToEnd && onDelete != null) {
-                onDelete!(tx);
+              return true;
+            } else {
+              if (onArchive != null) {
+                onArchive!(tx);
               }
-            },
-            child: tile,
-          );
-        }),
-      ),
+              return false;
+            }
+          },
+          onDismissed: (direction) {
+            if (direction == DismissDirection.startToEnd && onDelete != null) {
+              onDelete!(tx);
+            }
+          },
+          child: tile,
+        );
+      }),
     );
   }
 }

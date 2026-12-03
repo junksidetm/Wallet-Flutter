@@ -55,12 +55,55 @@ class CurrencyEngine {
     }
   }
 
+  /// Returns true when the integer part of a raw numeric string exceeds 10 digits.
+  static bool isRawOverTenIntegerDigits(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '').replaceFirst(RegExp(r'^[+-]'), '');
+    if (cleaned.isEmpty) return false;
+    final dotIdx = cleaned.indexOf('.');
+    final intPart = (dotIdx >= 0 ? cleaned.substring(0, dotIdx) : cleaned)
+        .replaceFirst(RegExp(r'^0+'), '');
+    return intPart.length > 10;
+  }
+
+  /// Formats a raw numeric string with >10 integer digits into compact exponential form (e.g. `1e+20`).
+  static String formatCompactExponent(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '').replaceFirst(RegExp(r'^[+-]'), '');
+    final dotIdx = cleaned.indexOf('.');
+    final intPart = (dotIdx >= 0 ? cleaned.substring(0, dotIdx) : cleaned)
+        .replaceFirst(RegExp(r'^0+'), '');
+    if (intPart.isEmpty) return '0';
+    final exp = intPart.length - 1;
+    final lead = intPart[0];
+    var frac = intPart.length > 1 ? intPart.substring(1, intPart.length > 3 ? 3 : intPart.length) : '';
+    frac = frac.replaceFirst(RegExp(r'0+$'), '');
+    return frac.isEmpty ? '${lead}e+$exp' : '$lead.${frac}e+$exp';
+  }
+
+  /// Formats a double >= 1e10 into compact exponential notation without trailing zeros (e.g. `1e+20`).
+  static String formatCompactDouble(double amount) {
+    if (!amount.isFinite) return amount.toString();
+    final rawExp = amount.abs().toStringAsExponential(2);
+    final eIdx = rawExp.indexOf('e');
+    if (eIdx < 0) return rawExp;
+    var mantissa = rawExp.substring(0, eIdx);
+    final exponent = rawExp.substring(eIdx);
+    if (mantissa.contains('.')) {
+      mantissa = mantissa.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    }
+    return '$mantissa$exponent';
+  }
+
   /// Formats a double amount into a localized currency string.
   /// [ACTION]: Formatting currency based on the specific numbering system of the locale.
   /// [M3 UPDATE]: We use NumberFormat.simpleCurrency with the mapped locale.
   /// [WHY]: This ensures that users in regions like India see 1,00,00,000 while 
   /// US users see 100,000,000, respecting local financial customs and readability.
   static String formatCurrency(double amount, String currencyCode, {bool showSymbol = true}) {
+    if (amount.isFinite && amount.abs() >= 1e10) {
+      final sign = amount < 0 ? '-' : '';
+      final sym = showSymbol ? getSymbol(currencyCode) : '';
+      return '$sign$sym${formatCompactDouble(amount)}';
+    }
     final locale = getLocaleForCurrency(currencyCode);
     final format = NumberFormat.simpleCurrency(
       locale: locale,

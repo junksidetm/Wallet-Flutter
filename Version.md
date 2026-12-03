@@ -1951,3 +1951,25 @@ ont_awesome_flutter\ v11 APIs.
   - `wallet-universal.apk` (Fat universal binary) & `.sha256`
 - **Verification**: Verified production-signed binaries, exact 0.0px cohesive centering on Screen 8, and verified GitHub release portal live.
 - **Status**: 100% (Completed & Published Live)
+
+## [2026-12-03 14:37:00 IST] - M3 Expressive Connected Lists, Expanded Greetings, Rich Amount UX & Dev Release Bump (`v6.0.0-dev17`)
+- **Action**: Upgraded Home greetings, Add/Edit Transaction type selector & amount formatting, M3 Expressive connected lists across all transaction & settings views, and bumped `pubspec.yaml` build version to `6.0.0+60017` for `v6.0.0-dev17`.
+- **Changes Applied**:
+  - **Home Screen Greetings (`lib/core/services/greeting_service.dart`, `lib/features/home/pages/home_page.dart`)**:
+    - Expanded `GreetingService.getGreeting(userName: ...)` with 6+ short, spell-checked phrases across each of Morning, Afternoon, Evening, and Night (24+ time-of-day phrases total, including `"It's audit time"`, `"Log the money"`, `"Money follows my brother"`, `"<user name>, it's time to start the journey"`).
+    - Wired `greetingServiceProvider` directly into `HomePage` so greetings dynamically incorporate `userName`.
+  - **Add/Edit Transaction (`lib/features/transactions/pages/add_transaction_page.dart`, `lib/core/services/currency_engine.dart`)**:
+    - Replaced `SegmentedButton` with M3 Expressive connected buttons (`Expense`, `Income`, `Transfer`) using `Expanded` + `FittedBox` + `maxLines: 1, softWrap: false` so they stay on one line on every screen width.
+    - Redesigned hero amount display so decimal digits (e.g. `.60`) render at half font size (`29px` vs `58px`) and top-aligned next to the integer digits, while keeping live numeric input active.
+    - Added `CurrencyEngine.isRawOverTenIntegerDigits`, `CurrencyEngine.formatCompactExponent`, and `CurrencyEngine.formatCompactDouble` to compact numbers with >10 integer digits into clean exponential notation (e.g., `100000000000000000000` -> `1e+20`) across input and currency displays without breaking UI layout.
+    - When saving a >10-integer-digit transaction, displays `"You're rich 🤑"` snackbar toast and opens a draggable/slide-down `"Sponsor us ❤️"` bottom sheet with a Buy Me a Coffee card showing `"In Building Progress"`.
+  - **Material 3 Expressive Connected Lists Everywhere**:
+    - Created `lib/core/widgets/expressive_connected_list.dart` (`28dp` outer corners, `8dp` inner corners, `2dp` hairline gaps, `surfaceContainerLow`/`surfaceContainer`, spring press corner morphing).
+    - Updated `TransactionSegmentedCard` (`lib/core/widgets/transaction_segmented_group.dart`) and `TransactionListTile` (`lib/core/widgets/transaction_list_tile.dart`) so Home, Accounts, Account Details, View All Transactions, and Search all render transaction groups as connected M3 Expressive lists.
+    - Updated `SettingsSegmentedGroup` / `SettingsActionTile` (`lib/features/settings/widgets/settings_segmented_card.dart`) and `PersonalizationPage` (`lib/features/settings/pages/personalization_page.dart`) so all settings screens render as M3 Expressive connected lists.
+  - **Version & Tests**:
+    - Bumped `pubspec.yaml` to `6.0.0+60017`.
+    - Added `test/currency_and_greeting_test.dart`.
+- **Files Modified**:
+  - `pubspec.yaml`, `Version.md` (Appended), `lib/core/services/greeting_service.dart`, `lib/core/services/currency_engine.dart`, `lib/core/widgets/expressive_connected_list.dart` (New), `lib/core/widgets/transaction_segmented_group.dart`, `lib/core/widgets/transaction_list_tile.dart`, `lib/features/home/pages/home_page.dart`, `lib/features/transactions/pages/add_transaction_page.dart`, `lib/features/settings/widgets/settings_segmented_card.dart`, `lib/features/settings/pages/personalization_page.dart`, `test/currency_and_greeting_test.dart` (New).
+- **Status**: Implemented; Static Analysis & Unit Tests Running

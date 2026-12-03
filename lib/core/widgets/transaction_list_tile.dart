@@ -210,6 +210,8 @@ class TransactionListTile extends ConsumerWidget {
             )
           : Text(
               '${isIncome ? '+' : '-'}${CurrencyEngine.formatCurrency(tx.amount, selectedCurrency)}',
+              maxLines: 1,
+              softWrap: false,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w900,
                 color: isIncome ? AppColors.income : AppColors.expense,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -31,6 +32,7 @@ class AddTransactionPage extends ConsumerStatefulWidget {
 class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   TransactionType _transactionType = TransactionType.expense;
   final _amountController = TextEditingController();
+  final _amountFocusNode = FocusNode();
   final _noteController = TextEditingController();
 
   Account? _selectedAccount;
@@ -135,6 +137,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   @override
   void dispose() {
     _amountController.dispose();
+    _amountFocusNode.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -365,43 +368,100 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   }
 
   Widget _buildTypeSelector() {
-    return Center(
-      child: SegmentedButton<TransactionType>(
-        style: SegmentedButton.styleFrom(
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const types = [
+      (TransactionType.expense, 'Expense', Icons.remove_rounded),
+      (TransactionType.income, 'Income', Icons.add_rounded),
+      (TransactionType.transfer, 'Transfer', Icons.swap_horiz_rounded),
+    ];
+
+    return Row(
+      children: List.generate(types.length, (index) {
+        final (type, label, icon) = types[index];
+        final isSelected = _transactionType == type;
+        final isFirst = index == 0;
+        final isLast = index == types.length - 1;
+
+        final BorderRadius radius = isSelected
+            ? BorderRadius.circular(28)
+            : BorderRadius.only(
+                topLeft: Radius.circular(isFirst ? 28 : 8),
+                bottomLeft: Radius.circular(isFirst ? 28 : 8),
+                topRight: Radius.circular(isLast ? 28 : 8),
+                bottomRight: Radius.circular(isLast ? 28 : 8),
+              );
+
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: isLast ? 0 : 2),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutBack,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? colorScheme.primaryContainer
+                    : (isDark
+                        ? colorScheme.surfaceContainer
+                        : colorScheme.surfaceContainerLow),
+                borderRadius: radius,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                borderRadius: radius,
+                onTap: () {
+                  setState(() {
+                    _transactionType = type;
+                    _selectedCategory = null;
+                    _selectedLinkedLoan = null;
+                    _isDebtToggleOn = false;
+                    _isNewLoanCreation = false;
+                  });
+                },
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          icon,
+                          size: 18,
+                          color: isSelected
+                              ? colorScheme.onPrimaryContainer
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
+                          style: TextStyle(
+                            fontWeight:
+                                isSelected ? FontWeight.w800 : FontWeight.w600,
+                            fontSize: 13.5,
+                            color: isSelected
+                                ? colorScheme.onPrimaryContainer
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
-        segments: const [
-          ButtonSegment(
-              value: TransactionType.expense,
-              label: Text('Expense'),
-              icon: Icon(Icons.remove_rounded)),
-          ButtonSegment(
-              value: TransactionType.income,
-              label: Text('Income'),
-              icon: Icon(Icons.add_rounded)),
-          ButtonSegment(
-              value: TransactionType.transfer,
-              label: Text('Transfer'),
-              icon: Icon(Icons.swap_horiz_rounded)),
-        ],
-        selected: {_transactionType},
-        onSelectionChanged: (Set<TransactionType> newSelection) {
-          setState(() {
-            _transactionType = newSelection.first;
-            _selectedCategory = null;
-            _selectedLinkedLoan = null;
-            _isDebtToggleOn = false;
-            _isNewLoanCreation = false;
-          });
-        },
-      ),
+        );
+      }),
     );
   }
 
-  // --- Extra Big Hero Amount Input with persistent active currency symbol & font variations ---
+  // --- Extra Big Hero Amount Input with smaller top-aligned decimal & >10-digit scientific cutoff ---
   Widget _buildAmountInput(
       ThemeData theme, ColorScheme colorScheme, Color effectiveColor) {
     final selectedCurrency = ref.watch(currencyProvider);
@@ -415,54 +475,124 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       FontVariation('opsz', 68.0),
     ];
 
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
+    final mainStyle = TextStyle(
+      fontSize: 58,
+      height: 1.0,
+      color: effectiveColor,
+      letterSpacing: -1.5,
+      fontVariations: amountFontVariations,
+    );
+    final decimalStyle = TextStyle(
+      fontSize: 29,
+      height: 1.0,
+      color: effectiveColor.withValues(alpha: 0.88),
+      letterSpacing: -0.5,
+      fontVariations: amountFontVariations,
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _amountFocusNode.requestFocus(),
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            // Currency symbol stays permanently visible and active
-            Text(
-              symbol,
-              style: TextStyle(
-                fontSize: 58,
-                color: effectiveColor,
-                letterSpacing: -1.5,
-                fontVariations: amountFontVariations,
+            // Hidden input field driving real keyboard editing while preserving custom formatting
+            SizedBox(
+              width: 1,
+              height: 1,
+              child: Opacity(
+                opacity: 0.0,
+                child: TextField(
+                  controller: _amountController,
+                  focusNode: _amountFocusNode,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                  ],
+                  decoration: const InputDecoration(border: InputBorder.none),
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            IntrinsicWidth(
-              child: TextField(
-                controller: _amountController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: 58,
-                  color: effectiveColor,
-                  letterSpacing: -1.5,
-                  fontVariations: amountFontVariations,
-                ),
-                decoration: InputDecoration(
-                  hintText: '0.00',
-                  hintStyle: TextStyle(
-                    fontSize: 58,
-                    color: colorScheme.onSurface.withValues(alpha: 0.22),
-                    letterSpacing: -1.5,
-                    fontVariations: amountFontVariations,
+            AnimatedBuilder(
+              animation: Listenable.merge([_amountController, _amountFocusNode]),
+              builder: (context, _) {
+                final raw = _amountController.text;
+                final isEmpty = raw.isEmpty;
+                final isOverTen =
+                    !isEmpty && CurrencyEngine.isRawOverTenIntegerDigits(raw);
+                final hintMainColor =
+                    colorScheme.onSurface.withValues(alpha: 0.22);
+
+                Widget numberDisplay;
+                if (isEmpty) {
+                  numberDisplay = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('0', style: mainStyle.copyWith(color: hintMainColor)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(
+                          '.00',
+                          style: decimalStyle.copyWith(color: hintMainColor),
+                        ),
+                      ),
+                    ],
+                  );
+                } else if (isOverTen) {
+                  numberDisplay = Text(
+                    CurrencyEngine.formatCompactExponent(raw),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: mainStyle,
+                  );
+                } else if (raw.contains('.')) {
+                  final dotIdx = raw.indexOf('.');
+                  final intPart = dotIdx == 0 ? '0' : raw.substring(0, dotIdx);
+                  final decPart = raw.substring(dotIdx);
+                  numberDisplay = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(intPart, style: mainStyle),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(decPart, style: decimalStyle),
+                      ),
+                    ],
+                  );
+                } else {
+                  numberDisplay = Text(raw, style: mainStyle);
+                }
+
+                return FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(symbol, style: mainStyle),
+                      const SizedBox(width: 8),
+                      numberDisplay,
+                      if (_amountFocusNode.hasFocus)
+                        Container(
+                          width: 2.5,
+                          height: 46,
+                          margin: const EdgeInsets.only(left: 4),
+                          decoration: BoxDecoration(
+                            color: effectiveColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                    ],
                   ),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),
@@ -1165,16 +1295,123 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         }
       }
 
+      final isRichAmount =
+          CurrencyEngine.isRawOverTenIntegerDigits(_amountController.text) ||
+              amount >= 1e10;
+      final rootContext =
+          Navigator.of(context, rootNavigator: true).context;
+      final messenger = ScaffoldMessenger.of(context);
+
       await ref
           .read(hapticServiceProvider)
           .transaction(personalization.vibrateOnTransaction);
       if (mounted) context.pop();
+
+      if (isRichAmount) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text("You're rich 🤑"),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        if (rootContext.mounted) {
+          _showSponsorSheet(rootContext);
+        }
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
+  }
+
+  void _showSponsorSheet(BuildContext sheetHostContext) {
+    showModalBottomSheet<void>(
+      context: sheetHostContext,
+      isScrollControlled: true,
+      enableDrag: true,
+      isDismissible: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final colorScheme = theme.colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Sponsor us ❤️',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: colorScheme.tertiaryContainer,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Icon(
+                          Symbols.local_cafe_rounded,
+                          size: 30,
+                          color: colorScheme.onTertiaryContainer,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Buy Me a Coffee',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'In Building Progress',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Sponsorship links are being set up. Slide down anytime to dismiss.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _delete() async {
