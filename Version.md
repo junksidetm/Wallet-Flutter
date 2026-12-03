@@ -1995,3 +1995,14 @@ ont_awesome_flutter\ v11 APIs.
 - **Files Modified**:
   - `pubspec.yaml`, `Version.md` (Appended), `lib/features/settings/pages/theme_selection_page.dart`, `lib/core/services/currency_engine.dart`, `lib/features/transactions/pages/add_transaction_page.dart`, `test/currency_and_greeting_test.dart`.
 - **Status**: Committed & Pushed to `Improv`; Awaiting CI Pre-Release `v6.0.0-dev18`
+
+
+## [2026-12-03 17:09:00 IST] - Published Pre-Release v6.0.0-dev18 & Fixed CodeQL Gradle Cache Bypass (`v6.0.0-dev19`)
+- **Tag**: `v6.0.0-dev18` (Pre-release, Run `#47096704214`, Commit `6b456bd`)
+- **Issue Found**: `CodeQL Analysis` (Run `#47096704210`) failed with exit code 32 (`no-source-code-seen-during-build`) because `flutter build apk` and the Gradle cache left `compileReleaseKotlin`/`compileReleaseJavaWithJavac` `UP-TO-DATE` before `./gradlew --no-daemon` ran.
+- **Remediation**:
+  - Updated `.github/workflows/codeql.yml` to invoke `./gradlew :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac --rerun-tasks --no-daemon --no-build-cache` so CodeQL always traces Kotlin/Java compilation directly.
+  - Bumped `pubspec.yaml` to `6.0.0+60019` for `v6.0.0-dev19`.
+- **Files Modified**:
+  - `.github/workflows/codeql.yml`, `pubspec.yaml`, `Version.md` (Appended).
+- **Status**: Committed & Pushed to `Improv`; Awaiting CI Green & `v6.0.0-dev19`

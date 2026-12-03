@@ -78,7 +78,7 @@ jobs:
         run: |
           set -o pipefail
           flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation 2>&1 | tee build_codeql.log
-          cd android && ./gradlew compileReleaseKotlin compileReleaseJavaWithJavac --no-daemon 2>&1 | tee -a ../build_codeql.log
+          cd android && ./gradlew :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac --rerun-tasks --no-daemon --no-build-cache 2>&1 | tee -a ../build_codeql.log
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
