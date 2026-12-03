@@ -118,7 +118,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     if (mounted) {
       setState(() {
         _transactionType = tx.type;
-        _amountController.text = tx.amount > 0 ? tx.amount.toString() : '';
+        _amountController.text = CurrencyEngine.formatEditableAmount(tx.amount);
         _noteController.text = tx.note ?? '';
         _selectedIcon = tx.icon;
         _selectedColor = tx.color;

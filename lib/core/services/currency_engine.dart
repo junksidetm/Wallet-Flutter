@@ -59,6 +59,13 @@ class CurrencyEngine {
   static bool isRawOverTenIntegerDigits(String raw) {
     final cleaned = raw.trim().replaceAll(',', '').replaceFirst(RegExp(r'^[+-]'), '');
     if (cleaned.isEmpty) return false;
+    final expMatch = RegExp(r'^(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$').firstMatch(cleaned);
+    if (expMatch != null) {
+      final intDigits = expMatch.group(1)!.replaceFirst(RegExp(r'^0+'), '');
+      final exp = int.tryParse(expMatch.group(3)!) ?? 0;
+      if (intDigits.isEmpty) return false;
+      return (intDigits.length + exp) > 10;
+    }
     final dotIdx = cleaned.indexOf('.');
     final intPart = (dotIdx >= 0 ? cleaned.substring(0, dotIdx) : cleaned)
         .replaceFirst(RegExp(r'^0+'), '');
@@ -68,6 +75,12 @@ class CurrencyEngine {
   /// Formats a raw numeric string with >10 integer digits into compact exponential form (e.g. `1e+20`).
   static String formatCompactExponent(String raw) {
     final cleaned = raw.trim().replaceAll(',', '').replaceFirst(RegExp(r'^[+-]'), '');
+    if (RegExp(r'^[0-9.]+[eE][+-]?\d+$').hasMatch(cleaned)) {
+      final parsed = double.tryParse(cleaned);
+      if (parsed != null && parsed.isFinite) {
+        return formatCompactDouble(parsed);
+      }
+    }
     final dotIdx = cleaned.indexOf('.');
     final intPart = (dotIdx >= 0 ? cleaned.substring(0, dotIdx) : cleaned)
         .replaceFirst(RegExp(r'^0+'), '');
@@ -77,6 +90,28 @@ class CurrencyEngine {
     var frac = intPart.length > 1 ? intPart.substring(1, intPart.length > 3 ? 3 : intPart.length) : '';
     frac = frac.replaceFirst(RegExp(r'0+$'), '');
     return frac.isEmpty ? '${lead}e+$exp' : '$lead.${frac}e+$exp';
+  }
+
+  /// Formats a stored double amount into an editable plain digit string without scientific notation.
+  static String formatEditableAmount(double amount) {
+    if (amount <= 0 || !amount.isFinite) return '';
+    final raw = amount.toString();
+    if (!raw.contains('e') && !raw.contains('E')) {
+      return raw.endsWith('.0') ? raw.substring(0, raw.length - 2) : raw;
+    }
+    final match = RegExp(r'^(\d+)(?:\.(\d+))?[eE]\+?(\d+)$').firstMatch(raw);
+    if (match == null) return raw;
+    final whole = match.group(1)!;
+    final frac = match.group(2) ?? '';
+    final exp = int.parse(match.group(3)!);
+    final digits = whole + frac;
+    final totalIntDigits = whole.length + exp;
+    if (digits.length <= totalIntDigits) {
+      return digits + ('0' * (totalIntDigits - digits.length));
+    }
+    final intPart = digits.substring(0, totalIntDigits);
+    final decPart = digits.substring(totalIntDigits).replaceFirst(RegExp(r'0+$'), '');
+    return decPart.isEmpty ? intPart : '$intPart.$decPart';
   }
 
   /// Formats a double >= 1e10 into compact exponential notation without trailing zeros (e.g. `1e+20`).

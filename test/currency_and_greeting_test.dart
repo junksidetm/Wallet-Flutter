@@ -31,6 +31,22 @@ void main() {
         CurrencyEngine.formatCurrency(1e20, 'USD', showSymbol: false),
         equals('1e+20'),
       );
+      expect(
+        CurrencyEngine.isRawOverTenIntegerDigits('1e+21'),
+        isTrue,
+      );
+      expect(
+        CurrencyEngine.formatCompactExponent('1e+21'),
+        equals('1e+21'),
+      );
+      expect(
+        CurrencyEngine.formatEditableAmount(1e21),
+        equals('1000000000000000000000'),
+      );
+      expect(
+        CurrencyEngine.formatEditableAmount(24.6),
+        equals('24.6'),
+      );
     });
   });
 

@@ -1973,3 +1973,25 @@ ont_awesome_flutter\ v11 APIs.
 - **Files Modified**:
   - `pubspec.yaml`, `Version.md` (Appended), `lib/core/services/greeting_service.dart`, `lib/core/services/currency_engine.dart`, `lib/core/widgets/expressive_connected_list.dart` (New), `lib/core/widgets/transaction_segmented_group.dart`, `lib/core/widgets/transaction_list_tile.dart`, `lib/features/home/pages/home_page.dart`, `lib/features/transactions/pages/add_transaction_page.dart`, `lib/features/settings/widgets/settings_segmented_card.dart`, `lib/features/settings/pages/personalization_page.dart`, `test/currency_and_greeting_test.dart` (New).
 - **Status**: Implemented; Static Analysis & Unit Tests Running
+
+
+## [2026-12-03 17:01:00 IST] - Published Pre-Release v6.0.0-dev17
+- **Tag**: `v6.0.0-dev17` (Pre-release)
+- **Workflow**: `Build Wallet APKs` (Run #47074043778, Commit `0fdd983`)
+- **Verification**: Verified GitHub Actions APK build (`success`), CodeQL analysis (`47074043823`, `success`), and live pre-release `v6.0.0-dev17` with ARM64, ARMv7, x86_64, and Universal APKs + SHA-256 checksums.
+- **Status**: 100% (Published Live)
+
+## [2026-12-03 17:01:30 IST] - ThemeSelectionPage Connected Lists, Scientific Amount Editing Hardening & Bump to v6.0.0-dev18
+- **Action**: Completed remaining Material 3 Expressive connected list conversion on `ThemeSelectionPage`, hardened huge-amount editing when stored doubles serialize in scientific notation, and bumped `pubspec.yaml` to `6.0.0+60018` (`v6.0.0-dev18`).
+- **Changes Applied**:
+  - **Theme & Style Settings (`lib/features/settings/pages/theme_selection_page.dart`)**:
+    - Wrapped Theme Mode and Dynamic Color Style tiles inside `SettingsSegmentedGroup` (`ExpressiveConnectedList`) so every settings page renders with consistent Material 3 Expressive connected geometry (`28dp` outer corners, `8dp` connected corners, `2dp` hairline gaps, spring press morphing).
+  - **Huge Amount Editing & Scientific Notation (`lib/core/services/currency_engine.dart`, `lib/features/transactions/pages/add_transaction_page.dart`)**:
+    - Updated `CurrencyEngine.isRawOverTenIntegerDigits` and `CurrencyEngine.formatCompactExponent` to recognize scientific notation inputs (e.g. `1e+21`).
+    - Added `CurrencyEngine.formatEditableAmount` and wired it into `AddTransactionPage._loadTransactionData` so editing transactions with huge amounts (`>= 1e21`) populates plain editable digits without breaking `FilteringTextInputFormatter`.
+  - **Tests & Versioning**:
+    - Expanded `test/currency_and_greeting_test.dart` with assertions for `1e+21`, `formatEditableAmount(1e21)`, and `formatEditableAmount(24.6)`.
+    - Bumped `pubspec.yaml` version to `6.0.0+60018`.
+- **Files Modified**:
+  - `pubspec.yaml`, `Version.md` (Appended), `lib/features/settings/pages/theme_selection_page.dart`, `lib/core/services/currency_engine.dart`, `lib/features/transactions/pages/add_transaction_page.dart`, `test/currency_and_greeting_test.dart`.
+- **Status**: Committed & Pushed to `Improv`; Awaiting CI Pre-Release `v6.0.0-dev18`
