@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/theme/personalization_provider.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../../../core/widgets/expressive_connected_list.dart';
 
 /// A custom painter that draws a circle split into three colored segments:
 /// A top half, a bottom-left quarter, and a bottom-right quarter.
@@ -293,13 +294,17 @@ class PersonalizationPage extends ConsumerWidget {
         // 2. Dynamic Color & Properties (Renamed from COLOR SCHEME VARIANT)
         _buildSectionTitle(context, 'DYNAMIC COLOR AND PROPERTIES'),
         const SizedBox(height: 16),
-        _buildToggleItem(
-          context,
-          title: 'Dynamic Color',
-          subtitle: 'Use Material You dynamic palettes from your wallpaper',
-          icon: Symbols.palette_rounded,
-          value: themeState.useMaterialYou,
-          onChanged: (v) => themeNotifier.setUseMaterialYou(v),
+        ExpressiveConnectedList(
+          children: [
+            _buildToggleItem(
+              context,
+              title: 'Dynamic Color',
+              subtitle: 'Use Material You dynamic palettes from your wallpaper',
+              icon: Symbols.palette_rounded,
+              value: themeState.useMaterialYou,
+              onChanged: (v) => themeNotifier.setUseMaterialYou(v),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         _buildHorizontalVariantSelector(context, state, notifier, themeState),
@@ -310,13 +315,17 @@ class PersonalizationPage extends ConsumerWidget {
         // 3. Typography Section
         _buildSectionTitle(context, 'TYPOGRAPHY'),
         const SizedBox(height: 16),
-        _buildToggleItem(
-          context,
-          title: 'Google Sans Flex',
-          subtitle: 'Enable variable weight and width optimizations',
-          icon: Symbols.font_download_rounded,
-          value: state.useGoogleSansFlex,
-          onChanged: (v) => notifier.toggleGoogleSans(v),
+        ExpressiveConnectedList(
+          children: [
+            _buildToggleItem(
+              context,
+              title: 'Google Sans Flex',
+              subtitle: 'Enable variable weight and width optimizations',
+              icon: Symbols.font_download_rounded,
+              value: state.useGoogleSansFlex,
+              onChanged: (v) => notifier.toggleGoogleSans(v),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         _TypeTester(state: state),
@@ -347,22 +356,26 @@ class PersonalizationPage extends ConsumerWidget {
         // 4. Feedback Section
         _buildSectionTitle(context, 'FEEDBACK & BEHAVIOR'),
         const SizedBox(height: 16),
-        _buildToggleItem(
-          context,
-          title: 'Vibrate on Transaction',
-          subtitle: 'Only vibrates when a new transaction is successfully saved',
-          icon: Symbols.vibration_rounded,
-          value: state.vibrateOnTransaction,
-          onChanged: (v) => notifier.toggleVibration(),
-        ),
-        const SizedBox(height: 16),
-        _buildToggleItem(
-          context,
-          title: 'Restart on Currency Change',
-          subtitle: 'Automatically restart app to apply new currency settings',
-          icon: Symbols.restart_alt_rounded,
-          value: state.shouldRestartOnCurrencyChange,
-          onChanged: (v) => notifier.toggleRestartOnCurrencyChange(v),
+        ExpressiveConnectedList(
+          children: [
+            _buildToggleItem(
+              context,
+              title: 'Vibrate on Transaction',
+              subtitle:
+                  'Only vibrates when a new transaction is successfully saved',
+              icon: Symbols.vibration_rounded,
+              value: state.vibrateOnTransaction,
+              onChanged: (v) => notifier.toggleVibration(),
+            ),
+            _buildToggleItem(
+              context,
+              title: 'Restart on Currency Change',
+              subtitle: 'Automatically restart app to apply new currency settings',
+              icon: Symbols.restart_alt_rounded,
+              value: state.shouldRestartOnCurrencyChange,
+              onChanged: (v) => notifier.toggleRestartOnCurrencyChange(v),
+            ),
+          ],
         ),
 
         const SizedBox(height: 100), // Bottom breathing room
@@ -636,15 +649,8 @@ class PersonalizationPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       child: Row(
         children: [
           Icon(icon, color: colorScheme.primary, size: 24),
@@ -671,8 +677,7 @@ class PersonalizationPage extends ConsumerWidget {
 
   Widget _buildSliderSection(BuildContext context, PersonalizationState state,
       PersonalizationNotifier notifier) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ExpressiveConnectedList(
       children: [
         _buildSliderTile(
           context,
@@ -684,7 +689,6 @@ class PersonalizationPage extends ConsumerWidget {
           displayValue: state.grade.toStringAsFixed(0),
           onChanged: (v) => notifier.updateGrade(v),
         ),
-        const SizedBox(height: 10),
         _buildSliderTile(
           context,
           label: 'Weight',
@@ -695,7 +699,6 @@ class PersonalizationPage extends ConsumerWidget {
           displayValue: state.weight.toStringAsFixed(0),
           onChanged: (v) => notifier.updateWeight(v),
         ),
-        const SizedBox(height: 10),
         _buildSliderTile(
           context,
           label: 'Width',
@@ -706,7 +709,6 @@ class PersonalizationPage extends ConsumerWidget {
           displayValue: '${state.width.toStringAsFixed(0)}%',
           onChanged: (v) => notifier.updateWidth(v),
         ),
-        const SizedBox(height: 10),
         _buildSliderTile(
           context,
           label: 'Roundness',
@@ -720,7 +722,6 @@ class PersonalizationPage extends ConsumerWidget {
             notifier.updateRoundness(v * 0.32);
           },
         ),
-        const SizedBox(height: 10),
         _buildSliderTile(
           context,
           label: 'Optical Size',
@@ -746,16 +747,8 @@ class PersonalizationPage extends ConsumerWidget {
     required ValueChanged<double> onChanged,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Container(
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-          width: 1,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

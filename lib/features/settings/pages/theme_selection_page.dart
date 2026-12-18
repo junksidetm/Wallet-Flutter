@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/theme/personalization_provider.dart';
 import '../../../core/widgets/app_back_button.dart';
+import '../widgets/settings_segmented_card.dart';
 
 /// A custom painter that draws a circle split into three colored segments:
 /// A top half, a bottom-left quarter, and a bottom-right quarter.
@@ -154,54 +155,64 @@ class ThemeSelectionPage extends ConsumerWidget {
             sliver: SliverList.list(
               children: [
                 _buildSectionHeader(context, 'Theme Mode'),
-                _buildThemeTile(
-                  context,
-                  title: 'System Default',
-                  subtitle: 'Follow system settings',
-                  icon: Symbols.settings_suggest,
-                  mode: ThemeMode.system,
-                  currentMode: themeState.themeMode,
-                  onTap: () => themeNotifier.setThemeMode(ThemeMode.system),
+                SettingsSegmentedGroup(
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  children: [
+                    _buildThemeTile(
+                      context,
+                      title: 'System Default',
+                      subtitle: 'Follow system settings',
+                      icon: Symbols.settings_suggest,
+                      mode: ThemeMode.system,
+                      currentMode: themeState.themeMode,
+                      onTap: () => themeNotifier.setThemeMode(ThemeMode.system),
+                    ),
+                    _buildThemeTile(
+                      context,
+                      title: 'Light Mode',
+                      subtitle: 'Always light',
+                      icon: Symbols.light_mode,
+                      mode: ThemeMode.light,
+                      currentMode: themeState.themeMode,
+                      onTap: () => themeNotifier.setThemeMode(ThemeMode.light),
+                    ),
+                    _buildThemeTile(
+                      context,
+                      title: 'Dark Mode',
+                      subtitle: 'Always dark',
+                      icon: Symbols.dark_mode,
+                      mode: ThemeMode.dark,
+                      currentMode: themeState.themeMode,
+                      onTap: () => themeNotifier.setThemeMode(ThemeMode.dark),
+                    ),
+                  ],
                 ),
-                _buildThemeTile(
-                  context,
-                  title: 'Light Mode',
-                  subtitle: 'Always light',
-                  icon: Symbols.light_mode,
-                  mode: ThemeMode.light,
-                  currentMode: themeState.themeMode,
-                  onTap: () => themeNotifier.setThemeMode(ThemeMode.light),
-                ),
-                _buildThemeTile(
-                  context,
-                  title: 'Dark Mode',
-                  subtitle: 'Always dark',
-                  icon: Symbols.dark_mode,
-                  mode: ThemeMode.dark,
-                  currentMode: themeState.themeMode,
-                  onTap: () => themeNotifier.setThemeMode(ThemeMode.dark),
-                ),
-                const Divider(indent: 24, endIndent: 24, height: 32),
+                const SizedBox(height: 24),
                 _buildSectionHeader(context, 'Dynamic Color Style'),
                 _buildVariantInfo(context, themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Tonal Spot', 'tonalSpot',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Vibrant', 'vibrant',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Expressive', 'expressive',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Rainbow', 'rainbow',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Fruit Salad', 'fruitSalad',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Fidelity', 'fidelity',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Content', 'content',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Neutral', 'neutral',
-                    enabled: themeState.useMaterialYou),
-                _buildVariantTile(context, ref, 'Monochrome', 'monochrome',
-                    enabled: themeState.useMaterialYou),
+                SettingsSegmentedGroup(
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  children: [
+                    _buildVariantTile(context, ref, 'Tonal Spot', 'tonalSpot',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Vibrant', 'vibrant',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Expressive', 'expressive',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Rainbow', 'rainbow',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Fruit Salad', 'fruitSalad',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Fidelity', 'fidelity',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Content', 'content',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Neutral', 'neutral',
+                        enabled: themeState.useMaterialYou),
+                    _buildVariantTile(context, ref, 'Monochrome', 'monochrome',
+                        enabled: themeState.useMaterialYou),
+                  ],
+                ),
               ],
             ),
           ),
@@ -213,7 +224,7 @@ class ThemeSelectionPage extends ConsumerWidget {
   Widget _buildVariantInfo(BuildContext context, bool enabled) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -283,7 +294,7 @@ class ThemeSelectionPage extends ConsumerWidget {
                     .updateColorSchemeVariant(variant);
               }
             : null,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
         leading: SizedBox(
           width: 32,
           height: 32,

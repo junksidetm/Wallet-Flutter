@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/theme/personalization_provider.dart';
+import '../../../core/widgets/expressive_connected_list.dart';
 
 /// An expressive Material 3 segmented menu card used on the main Settings page.
 class SettingsMenuCard extends ConsumerWidget {
@@ -96,7 +97,7 @@ class SettingsMenuCard extends ConsumerWidget {
   }
 }
 
-/// A Material 3 Expressive segmented card group that nests multiple action tiles.
+/// A Material 3 Expressive connected list group for settings tiles.
 class SettingsSegmentedGroup extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry? margin;
@@ -109,19 +110,9 @@ class SettingsSegmentedGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
+    return ExpressiveConnectedList(
       margin: margin,
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
+      children: children,
     );
   }
 }
@@ -242,13 +233,6 @@ class SettingsActionTile extends ConsumerWidget {
             ),
           ),
         ),
-        if (showDivider)
-          Divider(
-            height: 1,
-            indent: 76,
-            endIndent: 18,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
       ],
     );
   }

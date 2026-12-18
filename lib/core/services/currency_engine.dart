@@ -55,12 +55,90 @@ class CurrencyEngine {
     }
   }
 
+  /// Returns true when the integer part of a raw numeric string exceeds 10 digits.
+  static bool isRawOverTenIntegerDigits(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '').replaceFirst(RegExp(r'^[+-]'), '');
+    if (cleaned.isEmpty) return false;
+    final expMatch = RegExp(r'^(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$').firstMatch(cleaned);
+    if (expMatch != null) {
+      final intDigits = expMatch.group(1)!.replaceFirst(RegExp(r'^0+'), '');
+      final exp = int.tryParse(expMatch.group(3)!) ?? 0;
+      if (intDigits.isEmpty) return false;
+      return (intDigits.length + exp) > 10;
+    }
+    final dotIdx = cleaned.indexOf('.');
+    final intPart = (dotIdx >= 0 ? cleaned.substring(0, dotIdx) : cleaned)
+        .replaceFirst(RegExp(r'^0+'), '');
+    return intPart.length > 10;
+  }
+
+  /// Formats a raw numeric string with >10 integer digits into compact exponential form (e.g. `1e+20`).
+  static String formatCompactExponent(String raw) {
+    final cleaned = raw.trim().replaceAll(',', '').replaceFirst(RegExp(r'^[+-]'), '');
+    if (RegExp(r'^[0-9.]+[eE][+-]?\d+$').hasMatch(cleaned)) {
+      final parsed = double.tryParse(cleaned);
+      if (parsed != null && parsed.isFinite) {
+        return formatCompactDouble(parsed);
+      }
+    }
+    final dotIdx = cleaned.indexOf('.');
+    final intPart = (dotIdx >= 0 ? cleaned.substring(0, dotIdx) : cleaned)
+        .replaceFirst(RegExp(r'^0+'), '');
+    if (intPart.isEmpty) return '0';
+    final exp = intPart.length - 1;
+    final lead = intPart[0];
+    var frac = intPart.length > 1 ? intPart.substring(1, intPart.length > 3 ? 3 : intPart.length) : '';
+    frac = frac.replaceFirst(RegExp(r'0+$'), '');
+    return frac.isEmpty ? '${lead}e+$exp' : '$lead.${frac}e+$exp';
+  }
+
+  /// Formats a stored double amount into an editable plain digit string without scientific notation.
+  static String formatEditableAmount(double amount) {
+    if (amount <= 0 || !amount.isFinite) return '';
+    final raw = amount.toString();
+    if (!raw.contains('e') && !raw.contains('E')) {
+      return raw.endsWith('.0') ? raw.substring(0, raw.length - 2) : raw;
+    }
+    final match = RegExp(r'^(\d+)(?:\.(\d+))?[eE]\+?(\d+)$').firstMatch(raw);
+    if (match == null) return raw;
+    final whole = match.group(1)!;
+    final frac = match.group(2) ?? '';
+    final exp = int.parse(match.group(3)!);
+    final digits = whole + frac;
+    final totalIntDigits = whole.length + exp;
+    if (digits.length <= totalIntDigits) {
+      return digits + ('0' * (totalIntDigits - digits.length));
+    }
+    final intPart = digits.substring(0, totalIntDigits);
+    final decPart = digits.substring(totalIntDigits).replaceFirst(RegExp(r'0+$'), '');
+    return decPart.isEmpty ? intPart : '$intPart.$decPart';
+  }
+
+  /// Formats a double >= 1e10 into compact exponential notation without trailing zeros (e.g. `1e+20`).
+  static String formatCompactDouble(double amount) {
+    if (!amount.isFinite) return amount.toString();
+    final rawExp = amount.abs().toStringAsExponential(2);
+    final eIdx = rawExp.indexOf('e');
+    if (eIdx < 0) return rawExp;
+    var mantissa = rawExp.substring(0, eIdx);
+    final exponent = rawExp.substring(eIdx);
+    if (mantissa.contains('.')) {
+      mantissa = mantissa.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    }
+    return '$mantissa$exponent';
+  }
+
   /// Formats a double amount into a localized currency string.
   /// [ACTION]: Formatting currency based on the specific numbering system of the locale.
   /// [M3 UPDATE]: We use NumberFormat.simpleCurrency with the mapped locale.
   /// [WHY]: This ensures that users in regions like India see 1,00,00,000 while 
   /// US users see 100,000,000, respecting local financial customs and readability.
   static String formatCurrency(double amount, String currencyCode, {bool showSymbol = true}) {
+    if (amount.isFinite && amount.abs() >= 1e10) {
+      final sign = amount < 0 ? '-' : '';
+      final sym = showSymbol ? getSymbol(currencyCode) : '';
+      return '$sign$sym${formatCompactDouble(amount)}';
+    }
     final locale = getLocaleForCurrency(currencyCode);
     final format = NumberFormat.simpleCurrency(
       locale: locale,

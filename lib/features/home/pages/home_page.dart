@@ -11,19 +11,13 @@ import '../../../core/database/providers.dart';
 import '../../../core/database/models/transaction_model.dart';
 import '../../../core/widgets/transaction_segmented_group.dart';
 import '../../../core/services/currency_engine.dart';
+import '../../../core/services/greeting_service.dart';
 import '../../../core/theme/personalization_provider.dart';
 import '../widgets/animated_balance_hero.dart';
 import '../widgets/overview_card.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
-
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
-  }
 
   Widget _buildDynamicShadowLogo() {
     const double logoSize = 32.0;
@@ -129,7 +123,7 @@ class HomePage extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                       child: Text(
-                        '${_getGreeting()}, $userName',
+                        ref.watch(greetingServiceProvider).getGreeting(userName: userName),
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w900,
                           letterSpacing: -1.0,

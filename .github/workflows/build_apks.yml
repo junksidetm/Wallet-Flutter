@@ -17,13 +17,13 @@ jobs:
     
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'zulu'
           java-version: '17'
@@ -33,6 +33,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.47.9'
           cache: false
 
       - name: Setup Android SDK Platform
@@ -162,11 +163,43 @@ jobs:
           fi
           
           if [ "$SIGNING_CONFIGURED" != "true" ]; then
-            echo "Configuring CI fallback keystore..."
-            rm -f android/app/upload-keystore.jks
-            keytool -genkey -v -keystore android/app/upload-keystore.jks -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            printf "storePassword=android\nkeyPassword=android\nkeyAlias=androiddebugkey\nstoreFile=upload-keystore.jks\n" > android/key.properties
-            echo "CI fallback keystore configured successfully."
+            if git ls-remote --exit-code --heads origin ci-keystore >/dev/null 2>&1; then
+              echo "Fetching existing permanent production keystore from origin/ci-keystore branch..."
+              git fetch origin ci-keystore:ci-keystore
+              git show ci-keystore:upload-keystore.jks > android/app/upload-keystore.jks
+              SIGNING_CONFIGURED=true
+              SIGNING_MODE="Permanent CI Keystore (Branch: ci-keystore)"
+              printf "storePassword=wallet_production_pass\nkeyPassword=wallet_production_pass\nkeyAlias=wallet_release_key\nstoreFile=upload-keystore.jks\n" > android/key.properties
+              echo "Permanent production keystore reused successfully."
+            else
+              echo "No secret or branch keystore found. Generating permanent 2048-bit RSA production keystore..."
+              keytool -genkeypair -v \
+                -keystore android/app/upload-keystore.jks \
+                -alias wallet_release_key \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -storepass "wallet_production_pass" \
+                -keypass "wallet_production_pass" \
+                -dname "CN=Wallet Flutter, OU=Mobile, O=Junkside, L=Bangalore, ST=KA, C=IN"
+              
+              SIGNING_CONFIGURED=true
+              SIGNING_MODE="Permanent CI Keystore (Generated & Persisted)"
+              printf "storePassword=wallet_production_pass\nkeyPassword=wallet_production_pass\nkeyAlias=wallet_release_key\nstoreFile=upload-keystore.jks\n" > android/key.properties
+
+              # Persist keystore to ci-keystore branch so EVERY subsequent build reuses this exact key forever
+              git config user.name "github-actions[bot]"
+              git config user.email "github-actions[bot]@users.noreply.github.com"
+              git branch -D ci-keystore 2>/dev/null || true
+              git checkout --orphan ci-keystore
+              git rm -rf . >/dev/null 2>&1 || true
+              cp android/app/upload-keystore.jks upload-keystore.jks
+              git add upload-keystore.jks
+              git commit -m "chore(ci): store permanent production signing keystore" || true
+              git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-keystore --force || true
+              git checkout -f "${{ github.sha }}" || true
+              echo "Keystore persisted successfully to ci-keystore branch."
+            fi
           fi
           
           echo "SIGNING_MODE=$SIGNING_MODE" >> $GITHUB_ENV
@@ -262,7 +295,7 @@ jobs:
           echo "============================================================"
 
       - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Wallet-APKs
           path: build/app/outputs/final-apks/*.apk
@@ -270,7 +303,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Debug Symbols
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Debug-Symbols
           path: build/app/outputs/symbols/*
@@ -337,7 +370,7 @@ jobs:
 
       - name: Upload Build Failure Logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-failure-logs
           path: "*.log"
@@ -355,26 +388,58 @@ jobs:
           done
           ls -lah
 
-      # Tag = pubspec version (e.g. v5.1.2). Releases once per version: pushes
-      # to main that don't bump pubspec.yaml build but don't re-release.
+      # Tag = pubspec version (e.g. v5.1.2) on main, or auto-incrementing pre-release
+      # dev tag (e.g. v6.0.0-dev01) on Improv branch.
       - name: Resolve Release Version
         id: release
-        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        if: success() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/Improv')
         run: |
           VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//' | tr -d '\r ')
-          TAG="v${VERSION}"
+          IS_PRE_RELEASE="false"
+          MAKE_LATEST="true"
+
+          if [ "${{ github.ref }}" = "refs/heads/Improv" ]; then
+            IS_PRE_RELEASE="true"
+            MAKE_LATEST="false"
+            EXISTING_DEV_TAGS=$(git ls-remote --tags origin "refs/tags/v${VERSION}-dev*" 2>/dev/null | awk -F'/' '{print $3}' | grep -v '\^{}' || true)
+            if [ -z "$EXISTING_DEV_TAGS" ]; then
+              NEXT_NUM=1
+            else
+              HIGHEST=$(echo "$EXISTING_DEV_TAGS" | sed -E "s/v${VERSION}-dev0*//" | sort -n | tail -n 1)
+              if [ -z "$HIGHEST" ]; then
+                HIGHEST=0
+              fi
+              NEXT_NUM=$((HIGHEST + 1))
+            fi
+            DEV_SUFFIX=$(printf "%02d" $NEXT_NUM)
+            TAG="v${VERSION}-dev${DEV_SUFFIX}"
+            echo "Calculated Pre-Release dev tag: ${TAG}"
+          else
+            TAG="v${VERSION}"
+            if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+              echo "Tag ${TAG} already exists; skipping production release."
+              echo "create=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
-            echo "Tag ${TAG} already exists; skipping release."
-            echo "create=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          echo "prerelease=${IS_PRE_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "make_latest=${MAKE_LATEST}" >> "$GITHUB_OUTPUT"
           echo "create=true" >> "$GITHUB_OUTPUT"
           DL="https://github.com/${{ github.repository }}/releases/download/${TAG}"
           {
-            echo "## 📱 Project Wallet Flutter ${TAG}"
-            echo
+            if [ "$IS_PRE_RELEASE" = "true" ]; then
+              echo "## 🚧 Project Wallet Flutter — Development Pre-Release (\`${TAG}\`)"
+              echo
+              echo "> [!NOTE]"
+              echo "> This is an automated development pre-release built directly from the \`Improv\` staging branch."
+              echo
+            else
+              echo "## 📱 Project Wallet Flutter ${TAG}"
+              echo
+            fi
             echo '<p align="center">'
             echo "  <a href=\"${DL}/wallet-arm64-v8a.apk\">"
             echo '    <img src="https://raw.githubusercontent.com/junksidetm/assests/d8774837b8c8658389ea37193a77a9a100414bc5/Images/badges/SVG%20-%20Version/Android%20Direct%20Link%20Frame.svg" alt="Direct APK Download" width="290" />'
@@ -383,6 +448,9 @@ jobs:
             echo
             if [ -f "release-notes/${TAG}.md" ]; then
               cat "release-notes/${TAG}.md"
+              echo
+            elif [ -f "release-notes/v${VERSION}.md" ]; then
+              cat "release-notes/v${VERSION}.md"
               echo
             fi
             echo "### 🚀 Direct Standalone Downloads"
@@ -394,14 +462,15 @@ jobs:
             echo "_Build #${{ github.run_number }} · \`${GITHUB_SHA::7}\` · SHA-256 checksums attached._"
           } > release-body.md
 
-      - name: Create GitHub Release (On Main Branch)
+      - name: Create GitHub Release
         if: success() && steps.release.outputs.create == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: "Wallet ${{ steps.release.outputs.tag }}"
-          make_latest: true
+          name: ${{ steps.release.outputs.tag }}
+          prerelease: ${{ steps.release.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.release.outputs.make_latest == 'true' }}
           body_path: release-body.md
           files: |
             build/app/outputs/final-apks/*.apk
